@@ -6,6 +6,8 @@
 
 set -e
 #set -x
+scriptdir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ip2country=$scriptdir/my_ip2country.py
 progname=`basename $0`
 size_progname=${#progname}
 wspace=`printf "%*s" $size_progname ""`
@@ -30,9 +32,14 @@ declare -A ratioEGI=( ["topcons2"]="0.5" ["scampi2"]="0.2" ["proq3"]="0.3" ["pco
 
 nodename=`uname -n`
 
-case $nodename in 
+# mapping from method to the data directory name under the moved log location
+declare -A dataDirMap=( ["topcons2"]="topcons-data" ["scampi2"]="scampi2-data" ["proq3"]="proq3-data" ["boctopus2"]="boctopus2-data" ["prodres"]="prodres-data" ["predzinc"]="predzinc-data" ["frag1d"]="frag1d-data" )
+
+moved_log_base=
+case $nodename in
     pcons*) webserver_base=/big/server/var/www;;
-    *) webserver_base=/data3/server;;
+    *) webserver_base=/data3/server
+       moved_log_base=/data3/server/misc/from_pcons5/pcons5-data;;
 esac
 
 
@@ -46,6 +53,14 @@ UsageAna(){  #{{{
             #infile2=/var/www/html/$method/proj/pred/static/log/submitted_seq.log
             infile1=${webserver_base}/web_$method/proj/pred/static/log/all_submitted_seq.log
             infile2=${webserver_base}/web_$method/proj/pred/static/log/submitted_seq.log
+            # On the local server the logs have been moved to
+            # $moved_log_base/<data-dir>/log/all_submitted_seq.log
+            if [ "${dataDirMap[$method]}" != "" ] && [ "$moved_log_base" != "" ]; then
+                moved_infile=$moved_log_base/${dataDirMap[$method]}/log/all_submitted_seq.log
+                if [ -f $moved_infile ]; then
+                    infile1=$moved_infile
+                fi
+            fi
             if [ -f $infile1 ]; then
                 infile=$infile1
             else
@@ -61,7 +76,7 @@ UsageAna(){  #{{{
 
             awk -F "\t" -v d1=$startdate -v d2=$enddate '{ip=$4; split($1,ss," "); date=ss[1]; gsub(/-/, "", date); if(date>=d1 && date<=d2) {print ip}}' $infile > $numseqfile
 
-            my_ip2country.py -l  $uniqiplistfile -show-eu > $anafile
+            "$ip2country" -l  $uniqiplistfile -show-eu > $anafile
 
 
             numJob=$(cat $numseqfile |wc -l)
@@ -95,7 +110,7 @@ UsageAna(){  #{{{
                 all_job_iplistfile=$tmpdir/all_job_iplist.$method.txt
                 all_job_countrylistfile=$tmpdir/all_job_countrylist.$method.txt
                 awk -F "\t" -v d1=$startdate -v d2=$enddate '{ip=$3; split($1,ss," "); date=ss[1]; gsub(/-/, "", date); if(date>=d1 && date<=d2) {print ip}}' $infile > $all_job_iplistfile
-                my_ip2country.py -l  $all_job_iplistfile -show-eu > $all_job_countrylistfile
+                "$ip2country" -l  $all_job_iplistfile -show-eu > $all_job_countrylistfile
                 awk -F"\t" '{print $2}' $all_job_countrylistfile | sort | uniq -c | sort -nr | awk -v method=$method '{ss=$2; for (i=3; i<=NF; i++) {ss=ss" "$i}; printf("%s\t%s\t%s\n", method, ss, $1)}' >> $outfile_numjob_country
 
             fi

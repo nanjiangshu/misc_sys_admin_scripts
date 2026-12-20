@@ -85,7 +85,9 @@ InstallWebServer(){
     bash init.sh
     deactivate
     cd proj
-    echo $servername >> allowed_host_dev.txt
+    if ! grep -qxF "$servername" allowed_host_dev.txt 2>/dev/null; then
+        echo "$servername" >> allowed_host_dev.txt
+    fi
     ln -sf dev_settings.py settings.py
     popd
 
@@ -102,10 +104,11 @@ InstallWebServer(){
     # creating config files
     if [ "$isBackend" -eq 0 ];then
         exampleconf=${rundir}/topcons2.apache2.conf.example
+        conffile=/etc/apache2/conf-available/${method}.conf
         if [ -d /etc/httpd ];then
             exampleconf=${rundir}/topcons2.httpd.conf.example
+            conffile=/etc/httpd/conf-available/${method}.conf
         fi
-        conffile=/etc/httpd/conf-available/${method}.conf
         if [ ! -s $conffile ] ;then
             sed "s/topcons2/${method}/g" $exampleconf | sed "s/dev.topcons.bioshu.se/${servername}/g" | sudo tee $conffile 1> /dev/null
         fi
@@ -128,7 +131,7 @@ while [ "$1" != "" ]; do
         methodList+=("$1")
         isNonOptionArg=0
     elif [ "$1" == "--" ]; then
-        isNonOptionArg=true
+        isNonOptionArg=1
     elif [ "${1:0:1}" == "-" ]; then
         case $1 in
             -h | --help) echo "$usage"; exit;;
@@ -146,7 +149,6 @@ done
 
 
 numMethod=${#methodList[@]}
-numSpecialCountry=${#specialCountryList[@]}
 if [ $numMethod -eq 0  ]; then
     echo Input not set! Exit. >&2
     exit 1

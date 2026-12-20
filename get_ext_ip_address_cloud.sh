@@ -1,4 +1,4 @@
-#/bin/bash
+#!/bin/bash
 
 # Description: 
 #   get the IP address of the running computer.

@@ -88,7 +88,7 @@ UsageAna(){  #{{{
             if [ $numUser -eq 0 ];then
                 percentEU=0
             else
-                percentEU=$(python -c "print (float($numUserEU)/$numUser*100)")
+                percentEU=$(awk -v a="$numUserEU" -v b="$numUser" 'BEGIN{printf "%.1f", a/b*100}')
             fi
 
             printf "%-9s %8d %10d %10d %10.1f" $method $numUser $numCountry $numUserEU $percentEU
@@ -144,7 +144,7 @@ while [ "$1" != "" ]; do
         methodList+=("$1")
         isNonOptionArg=0
     elif [ "$1" == "--" ]; then
-        isNonOptionArg=true
+        isNonOptionArg=1
     elif [ "${1:0:1}" == "-" ]; then
         case $1 in
             -h | --help) echo "$usage"; exit;;
@@ -207,8 +207,8 @@ if [ $isShowOnlyData -eq 0 ];then
 #==========================================================================================
 NumUser     NumUser is calculated as the unique IP address the job is submitted from
 NumCountry  Number of countries the users are from
-NumUserEU   Number of users from the European countries
-PercentEU   Percentage of users that are from the European countries out of the whole world
+NumUserEU   Number of users from the 27 EU member states
+PercentEU   Percentage of users that are from the 27 EU member states out of the whole world
 NumJob      Number of jobs submitted to the server
 NumSeq      Number of sequences (queries) submitted to the server, one job can have multiple sequences.
 """

@@ -3,19 +3,18 @@ set -euo pipefail
 
 # This script is used to install docker and docker compose CLI on ubuntu
 
+# get.docker.com installs docker-ce together with the docker-compose-plugin
+# package, so `docker compose` comes from apt and is updated with the system.
 curl -fsSL https://get.docker.com/ | sh
 
-sudo usermod -aG docker $USER
+sudo usermod -aG docker "$USER"
 
-# install docker compose CLI
-defaultVersion="v5.0.2"
-version=""
-latestVersion=$(curl -v  https://github.com/docker/compose/releases/latest 2>&1 | grep location | awk -F"/" '{print $NF}')
-if [ "$latestVersion" = "" ]; then
-  version=$defaultVersion
-else
-  version=$latestVersion
+# The old version of this script put a per-user copy in ~/.docker/cli-plugins,
+# which takes precedence over the system plugin; warn so it can be removed.
+if [ -e ~/.docker/cli-plugins/docker-compose ]; then
+  echo "Note: ~/.docker/cli-plugins/docker-compose shadows the system compose plugin;" \
+       "remove it to use the one installed by apt." >&2
 fi
 
-mkdir -p ~/.docker/cli-plugins/
-curl -SL https://github.com/docker/compose/releases/download/$version/docker-compose-linux-x86_64 -o ~/.docker/cli-plugins/docker-compose && chmod +x ~/.docker/cli-plugins/docker-compose
+# `docker compose version` needs no daemon access, so run it as this user
+docker compose version

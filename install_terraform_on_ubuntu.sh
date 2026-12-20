@@ -3,17 +3,23 @@ set -euo pipefail
 
 # This script is used to install terraform on ubuntu
 
-sudo apt update
-sudo apt install git unzip
+sudo apt-get update
+sudo apt-get install -y git unzip
 
 # Clone the repository
-git clone --depth=1 https://github.com/tfutils/tfenv.git ~/.tfenv
+if [ ! -x ~/.tfenv/bin/tfenv ]; then
+  git clone --depth=1 https://github.com/tfutils/tfenv.git ~/.tfenv
+fi
 
 # Add tfenv to your PATH so you can run it from anywhere
-echo 'export PATH="$HOME/.tfenv/bin:$PATH"' >> ~/.bashrc
+tfenv_path_line='export PATH="$HOME/.tfenv/bin:$PATH"'
+if ! grep -qxF "$tfenv_path_line" ~/.bashrc 2>/dev/null; then
+  echo "$tfenv_path_line" >> ~/.bashrc
+fi
 
-# Reload your shell configuration
-source ~/.bashrc
+# `source ~/.bashrc` does nothing here: Ubuntu's .bashrc returns early in a
+# non-interactive shell, so tfenv was never on PATH. Set it directly.
+export PATH="$HOME/.tfenv/bin:$PATH"
 
 
 tfenv --version

@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Description: For Python 3+
 import os
@@ -23,7 +23,7 @@ Description:
 OPTIONS:
   -o OUTFILE    Output the result to OUTFILE
   -l LISTFILE   Set the listfile with IPs
-  -show-eu      Show whether it is a european country
+  -show-eu      Show whether it is an EU member state (EU / non-EU)
   -q            Quiet mode
   -h, --help    Print this help message and exit
 
@@ -64,63 +64,15 @@ eu_country_list = [#{{{
 "Sweden"
 ]
 #}}}
-all_european_country_list = [#{{{
-"Russia",
-"Germany",
-"France",
-"United Kingdom",
-"Italy",
-"Spain",
-"Ukraine",
-"Poland",
-"Romania",
-"Netherlands",
-"Belgium",
-"Greece",
-"Portugal",
-"Czech Republic",
-"Czechia",
-"Hungary",
-"Sweden",
-"Belarus",
-"Austria",
-"Switzerland",
-"Bulgaria",
-"Serbia",
-"Denmark",
-"Finland",
-"Slovakia",
-"Norway",
-"Ireland",
-"Croatia",
-"Bosnia and Herzegovina",
-"Moldova",
-"Lithuania",
-"Albania",
-"Macedonia",
-"Slovenia",
-"Latvia",
-"Kosovo",
-"Estonia",
-"Montenegro",
-"Luxembourg",
-"Malta",
-"Iceland",
-"Jersey",
-"Isle of Man",
-"Andorra",
-"Guernsey",
-"Faroe Islands",
-"Liechtenstein",
-"Monaco",
-"San Marino",
-"Gibraltar",
-"Aland Islands",
-"Svalbard and Jan Mayen",
-"Vatican City"
-        ]#}}}
 eu_country_set = set(eu_country_list)
-all_european_country_set = set(all_european_country_list)
+# ISO 3166 alpha-2 codes of the 27 EU member states (eu_country_list).
+# Matching on the code does not depend on which spelling the backend or
+# pycountry uses (e.g. "Czechia" vs "Czech Republic").
+eu_iso_set = {
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR",
+    "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK",
+    "SI", "ES", "SE",
+}
 
 def GetOptValue(argv, i):#{{{
     """Return (value of option argv[i], index of next argument)."""
@@ -213,23 +165,43 @@ def GetCountryLookup():#{{{
     sys.exit(1)
 #}}}
 
+# codes GeoIP databases use for "no real country"
+PLACEHOLDER_CODES = {"ZZ", "XX", "EU", "AP", "A1", "A2", "O1"}
+
 def IP2Country(ipList, fpout):#{{{
     lookup = GetCountryLookup()
     for ip in ipList:
         country = "N/A"
+        code = None
         try:
             code, name = lookup(ip)
+        except Exception:
+            code, name = None, None
+        # only trust real ISO alpha-2 codes; backends return placeholders
+        # for private/reserved/unknown IPs, which must stay "N/A"
+        if not (isinstance(code, str) and len(code) == 2 and code.isalpha()) \
+                or code.upper() in PLACEHOLDER_CODES:
+            code = None
+        if code is not None:
+            c = None
             if pycountry is not None:
-                country = pycountry.countries.get(alpha_2=code).name
+                try:
+                    # newer pycountry returns None for unknown codes (e.g. XK),
+                    # older releases raise KeyError
+                    c = pycountry.countries.get(alpha_2=code)
+                except (KeyError, LookupError):
+                    c = None
+            if c is not None:
+                country = c.name
             elif name:
+                # fall back to the backend's own name instead of "N/A"
                 country = name
             else:
-                raise ValueError("no country name for %s" % code)
-        except Exception:
-            pass
-        fpout.write("%s\t%s"%(ip, country.encode('utf-8').decode()))
+                # no name at all: show the code, so the row and the EU flag agree
+                country = code.upper()
+        fpout.write("%s\t%s"%(ip, country))
         if g_params['isShowEU']:
-            if country in all_european_country_set:
+            if (code and code.upper() in eu_iso_set) or country in eu_country_set:
                 fpout.write("\tEU")
             else:
                 fpout.write("\tnon-EU")

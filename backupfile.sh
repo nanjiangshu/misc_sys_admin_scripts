@@ -63,20 +63,21 @@ BackupFile(){ # file#{{{
     if [ "$global_backuppath" != "" ];then
         backuppath="$global_backuppath"
     else
-        dirname=`dirname $file`
+        dirname=`dirname "$file"`
         backuppath="$dirname/bak"
         if [ ! -d "$dirname/bak" ];then
             mkdir -p "$dirname/bak"
         fi
     fi
     newfile="$backuppath/$rootname-$TIME.$ext"
-    if [ ! -f "$newfile" ]; then # updated 2010-04-21
+    # with -z the plain copy is gone after gzip; do not copy it again
+    if [ ! -f "$newfile" ] && ! [ $isCompress -eq 1 -a -f "$newfile.gz" ]; then # updated 2010-04-21
         /bin/cp -f "$file" "$newfile"
         if [ $isQuiet -eq 0 ]; then
             echo -e "$file \t\t backuped at ${newfile}"
         fi
     fi
-    if [ $isCompress -eq 1 -a ! -f "$newfile.gz" ]; then
+    if [ $isCompress -eq 1 ] && [ -f "$newfile" ] && [ ! -f "$newfile.gz" ]; then
         gzip -1fN "$newfile"
         chmod -x "$newfile.gz"
         if [ $isQuiet -eq  0  ]; then
@@ -135,10 +136,10 @@ fi
 
 if [ "$fileListFile" != ""  ]; then 
     if [ -s "$fileListFile" ]; then 
-        while read line
+        while read -r line
         do
             fileList+=("$line")
-        done < $fileListFile
+        done < "$fileListFile"
     else
         echo listfile \'$fileListFile\' does not exist or empty. >&2
     fi

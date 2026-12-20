@@ -7,14 +7,15 @@ BEGIN{
     y = 0;
     if(isnum($1)){
         x = $1;
-        for(i=5;y < 1;i--){
-            y = x / (2**(10*i));
+        # pick the largest unit that keeps the value >= 1; stop at bytes so
+        # 0 (empty file) and fractions do not divide by zero or loop forever
+        for(i=5; i>0 && x < 2^(10*i); i--){
         }
-        tp = type[i+2];
-        if(tp == "B"){
-            printf ("%d %s\n", y, type[i+2]);
+        y = x / 2^(10*i);
+        if(i == 0){
+            printf ("%d %s\n", y, type[1]);
         } else{
-            printf ("%.1f %s\n", y, type[i+2]);
+            printf ("%.1f %s\n", y, type[i+1]);
         }
     }
 }

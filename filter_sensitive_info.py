@@ -45,6 +45,27 @@ class RedactionRule(TypedDict, total=False):
     flags: int
 
 
+# Used by the "Prefixed ..." rules.
+#
+# A quoted key ("app_token": ...) is JSON-like: only a quoted string value
+# is redacted, so numbers, arrays, objects and the following fields are
+# never touched. An unquoted key (APP_TOKEN=..., app_token: ...) is an
+# env/INI/YAML assignment: only an unquoted or quoted scalar is redacted.
+#
+# An unquoted value is left alone only when the whole value is already a
+# redaction marker or a bare boolean/null literal (show_password: false).
+# A value that an earlier rule redacted only in part ([REDACTED_PHONE] more
+# words) is still redacted whole.
+_SECRET_WORDS = r"(?:password|passwd|pwd|token|secret|access_key|secret_key|api_key|apikey)"
+_PASSPHRASE_WORDS = r"(?:pass[_-]?phrase|seed[_-]?phrase|recovery[_-]?phrase|mnemonic)"
+_KEY_PREFIX = r"[A-Za-z0-9_.\-]*[_.\-]"
+# quoted strings: "..." with \-escapes; '...' with \-escapes or YAML ''
+_DQ = r"\"(?:[^\"\\\r\n]|\\.)*\""
+_SQ = r"'(?:[^'\\\r\n]|\\.|'')*'"
+_NOT_MARKER_STR = r"(?![\"']\[REDACTED_[A-Z_]+\][\"'])"
+_STRUCT_END = r"[ \t]*(?:[,;&}\]\r\n]|\Z)"   # end of a value in key=value
+_LINE_END = r"[ \t]*(?:[\r\n]|\Z)"            # end of a free-text value
+
 # ==============================================================================
 # EXTENSIBLE REDACTION RULES CONFIGURATION
 # ==============================================================================
@@ -294,6 +315,64 @@ REDACTION_RULES: list[RedactionRule] = [
     {
         "name": "Terraform TF_VAR or Environment Variables",
         "pattern": r'(\b(?:TF_VAR_[A-Za-z0-9_]*password[A-Za-z0-9_]*|TF_VAR_[A-Za-z0-9_]*secret[A-Za-z0-9_]*|TF_VAR_[A-Za-z0-9_]*token[A-Za-z0-9_]*)\s*[:=]\s*)("[^"]+"|\'[^\']+\'|[^\s]+)',
+        "replacement": r'\1"[REDACTED_VALUE]"',
+        "flags": re.IGNORECASE,
+    },
+    # --------------------------------------------------------------------------
+    # Prefixed secret names (run last)
+    # --------------------------------------------------------------------------
+    # The rules above only match a secret word at the start of a key, so names
+    # such as SMTP_PASSWORD, GITHUB_TOKEN, client_secret, aws_secret_access_key
+    # or SSH_PASSPHRASE slipped through. These rules run after all others and
+    # only see what is still unredacted, so they can add redactions but never
+    # undo one. The lookbehind starts a match only at the beginning of a key,
+    # which keeps the scan linear on long dotted/hyphenated lines.
+    {
+        "name": "Prefixed Passphrase (quoted key, JSON-like)",
+        "pattern": (
+            r"((?<![A-Za-z0-9_.\-])[\"']" + _KEY_PREFIX + _PASSPHRASE_WORDS +
+            r"[\"'][ \t]*:[ \t]*)" + _NOT_MARKER_STR + r"(" + _DQ + r"|" + _SQ + r")"
+        ),
+        # keep the quotes so JSON stays valid
+        "replacement": r'\1"[REDACTED_PASSPHRASE]"',
+        "flags": re.IGNORECASE,
+    },
+    {
+        "name": "Prefixed Passphrase (unquoted key)",
+        # Passphrases often contain spaces, so unquoted values run to end of line.
+        "pattern": (
+            r"((?<![A-Za-z0-9_.\-\"'])" + _KEY_PREFIX + _PASSPHRASE_WORDS + r"[ \t]*[:=](?!=)[ \t]*)"
+            r"(?=[^ \t\r\n])(?!\$[{(])"
+            r"(?:" + _NOT_MARKER_STR + r"(" + _DQ + r"|" + _SQ + r")" + r"(?=" + _LINE_END + r")"
+            r"|(?![\"']?\[REDACTED_[A-Z_]+\][\"']?" + _LINE_END + r")"
+            r"(?!(?:true|false|null|yes|no|on|off)" + _LINE_END + r")"
+            r"([^\r\n]+))"
+        ),
+        "replacement": r"\1[REDACTED_PASSPHRASE]",
+        "flags": re.IGNORECASE,
+    },
+    {
+        "name": "Prefixed Secret Key (quoted key, JSON-like)",
+        "pattern": (
+            r"((?<![A-Za-z0-9_.\-])[\"']" + _KEY_PREFIX + _SECRET_WORDS +
+            r"[\"'][ \t]*:[ \t]*)" + _NOT_MARKER_STR + r"(" + _DQ + r"|" + _SQ + r")"
+        ),
+        "replacement": r'\1"[REDACTED_VALUE]"',
+        "flags": re.IGNORECASE,
+    },
+    {
+        "name": "Prefixed Secret Key (unquoted key)",
+        "pattern": (
+            r"((?<![A-Za-z0-9_.\-\"'])" + _KEY_PREFIX + _SECRET_WORDS + r"[ \t]*[:=](?!=)[ \t]*)"
+            # not a comparison (==) or a ${VAR} / $(cmd) reference
+            r"(?=[^ \t\r\n])(?!\$[{(])"
+            r"(?![\"']?\[REDACTED_[A-Z_]+\][\"']?" + _STRUCT_END + r")"
+            r"(?!(?:true|false|null|yes|no|on|off)" + _STRUCT_END + r")"
+            r"(" + _DQ + r"|" + _SQ +
+            # unquoted: } ] ' " end the value only when nothing but a
+            # delimiter follows, so abc}def and abc}}def are redacted whole
+            r"|(?:\[REDACTED_[A-Z_]+\]|[^\s,;&}\]'\"]|[}\]'\"]+(?=[^\s,;&}\]'\"]))+)"
+        ),
         "replacement": r'\1"[REDACTED_VALUE]"',
         "flags": re.IGNORECASE,
     },

@@ -74,7 +74,7 @@ systemctl start slurmd.service
 systemctl enable slurmctld.service
 systemctl start slurmctld.service
 
-bash $rundir/reload_slurm.sh
+bash $rundir/../reload_slurm.sh
 
 rm -rf $tmpdir
 

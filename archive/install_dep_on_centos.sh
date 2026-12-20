@@ -22,8 +22,8 @@ sudo yum -y  install gnuplot
 sudo easy_install matplotlib
 
 bash $rundir/install_gengetopt.sh
-bash $rundir/install_blast.sh
-bash $rundir/install_emboss.sh #seqret which will be used by predzinc and frag1d
+bash $rundir/../install_blast.sh
+bash $rundir/../install_emboss.sh #seqret which will be used by predzinc and frag1d
 bash $rundir/install_keychain_centos.sh
 sudo bash $rundir/install_openafs_centos.sh
 
@@ -53,7 +53,7 @@ sudo yum -y  install glibc.i686 #for running 32 bit applications
 sudo yum -y  install tree
 
 # fixing basename and sort 
-$rundir/fix_app_location_relinking.sh # this fixed the figure for TOPCONS
+$rundir/../fix_app_location_relinking.sh # this fixed the figure for TOPCONS
 
 sudo $rundir/install_python2.7_centos.sh
 

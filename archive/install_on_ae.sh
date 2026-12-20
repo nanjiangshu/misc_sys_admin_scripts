@@ -20,7 +20,7 @@ sudo yum install gnuplot
 # python
 sudo easy_install matplotlib
 
-bash ~/src/install_gengetopt.sh
+bash ~/src/archive/install_gengetopt.sh
 bash ~/src/install_blast.sh
 bash ~/src/install_emboss.sh #seqret which will be used by predzinc and frag1d
 sudo yum install ImageMagick  # for the command convert
